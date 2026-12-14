@@ -1,0 +1,16 @@
+lesson-4
+
+`i` is for insert mode - click before edit the file
+
+`:wq` is for save and exit the file , w means write and q mean s quit
+
+click `ESC` key to end with insert mode
+
+`dd` is ffor delet that specific line of contents
+
+`p` is for paste the command
+
+`o` puts a new line to start
+
+`shift o` will move cursor to the top
+
