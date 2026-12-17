@@ -31,7 +31,7 @@ My personal Bash / shell study notes: quick recall of everyday commands, with ru
 25. [Functions](#25-functions)
 26. [Double vs single quotes](#26-double-vs-single-quotes)
 27. [read -r](#27-read--r)
-28. [Special variables: $# and $@](#28-special-variables--and-)
+28. [Special variables: `$#` and `$@`](#28-special-variables--and-)
 29. [case (switch)](#29-case-switch)
 30. [Arrays](#30-arrays)
 
@@ -360,7 +360,7 @@ cat /usr/share/dict/words | ./read-input.sh # loops over each line
 
 See [`examples/read-input.sh`](examples/read-input.sh).
 
-### (28). Special variables: $# and $@
+### (28). Special variables: `$#` and `$@`
 
 - `$#`: how many arguments were given (eg: in an `if` check)
 - `$@`: **all the arguments** passed to the script or function (eg: in a `for` loop, always quoted: `"$@"`)
