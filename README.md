@@ -26,6 +26,14 @@ My personal Bash / shell study notes: quick recall of everyday commands, with ru
 20. [vim](#20-vim)
 21. [chmod & shebang](#21-chmod--shebang)
 22. [for loop](#22-for-loop)
+23. [read -p: input from terminal](#23-read--p-input-from-terminal)
+24. [if statement](#24-if-statement)
+25. [Functions](#25-functions)
+26. [Double vs single quotes](#26-double-vs-single-quotes)
+27. [read -r](#27-read--r)
+28. [Special variables: $# and $@](#28-special-variables--and-)
+29. [case (switch)](#29-case-switch)
+30. [Arrays](#30-arrays)
 
 ---
 
@@ -274,14 +282,169 @@ echo "Error occurred counter: $?" # $? is the exit status of the last command
 
 See [`examples/loop.sh`](examples/loop.sh).
 
+### (23). read -p: input from terminal
+
+```bash
+read -p 'Enter your name: ' name
+echo "Hello $name"
+
+# or pipe the input in instead of typing it:
+echo Damon | ./hello.sh # same result
+
+# or take it as an argument:
+name=$1 # no spaces around `=` in an assignment
+echo "Hello $name"
+./hello.sh Damon # same result (if hello.sh reads $1)
+```
+
+See [`examples/hello.sh`](examples/hello.sh).
+
+### (24). if statement
+
+```bash
+if [[ -n $1 ]]; then # -n: string is not empty
+	name=$1
+else
+	read -p 'Enter your name: ' name
+fi
+
+echo "Hello $name"
+```
+
+More tests (`==`, `!=`, `-f` file exists) plus `while` / `until` loops: [`examples/conditional.sh`](examples/conditional.sh). See also [`examples/greet.sh`](examples/greet.sh).
+
+### (25). Functions
+
+```bash
+greet() {
+	local name=$1 # local: the variable only exists inside this function
+	echo "Hello from function call: $name"
+}
+
+for name in "$@"; do
+	greet "$name"
+done
+```
+
+See [`examples/greeter.sh`](examples/greeter.sh): it also captures a function's output with `` var=`greet damon` `` and checks `$?` (the function's `return` status).
+
+### (26). Double vs single quotes
+
+`""` expands variables: `"$var"` gives the value. `''` keeps everything literal: `'$var'` prints `$var`.
+
+```bash
+name=damon
+echo "Hi $name" # Hi damon
+echo 'Hi $name' # Hi $name
+```
+
+### (27). read -r
+
+```bash
+read -r foo # -r: do not treat backslashes (\) as escape characters
+echo "$foo"
+
+# λ MacBookPro bash-101 → ./read-input.sh
+# Hello\nWorld   <- typed
+# Hello\nWorld   <- printed as-is (without -r you'd get: HellonWorld)
+
+# Or use a while loop to read each line of input:
+while read -r line; do
+	echo "Line of contents: $line"
+done
+# Then run:
+cat /usr/share/dict/words | ./read-input.sh # loops over each line
+# this is much slower than grep
+# eg: cat /usr/share/dict/words | grep dave | less
+```
+
+See [`examples/read-input.sh`](examples/read-input.sh).
+
+### (28). Special variables: $# and $@
+
+- `$#`: how many arguments were given (eg: in an `if` check)
+- `$@`: **all the arguments** passed to the script or function (eg: in a `for` loop, always quoted: `"$@"`)
+
+### (29). case (switch)
+
+```bash
+#!/bin/bash
+
+s=$1
+
+case "$s" in
+	damon)
+		echo hi damon
+		;;
+	mate | pal | z*) # | means "or", z* means anything starting with z
+		echo wow, cheers mate ~
+		;;
+	man)
+		echo man man man
+		;;
+	*) echo Oops, bad input detected ..;; # default
+esac
+```
+
+See [`examples/case.sh`](examples/case.sh).
+
+### (30). Arrays
+
+```bash
+#!/usr/bin/env bash
+
+first_array=(foo bar baz 'a string is one element because it is quoted') # space separated, NO commas
+echo "${first_array[0]}"
+echo "${first_array[1]}"
+echo "${first_array[2]}"
+
+idx=${1:-0} # first argument, default 0
+echo "idx: ${first_array[$idx]}"
+
+second_array=("${first_array[@]}" "new element for second array")
+second_array+=(buddy damon)
+
+for item in "${second_array[@]}"; do # "${arr[@]}" keeps quoted elements as one item
+	echo "item is: $item"
+done
+
+echo "Second array length: ${#second_array[@]}" # 7
+
+# Associative array (key/value), needs bash 4+
+declare -A arr
+arr[key1]=1
+arr[k2]=2
+
+echo "${arr[key1]}"
+echo "${arr[k2]}"
+echo "All keys: ${!arr[*]}"
+echo "All values: ${arr[*]}" # key order is not guaranteed
+
+for key in "${!arr[@]}"; do
+	value=${arr[$key]} # remember the $ in $key, otherwise the key can't be read
+	echo "Read $key=$value"
+done
+```
+
+> **macOS gotcha:** `/bin/bash` on macOS is bash 3.2, so `declare -A` fails with `declare: -A: invalid option`. Fix: `brew install bash`, then use `#!/usr/bin/env bash` (a `#!/bin/bash` shebang always picks the old one). Note `bash -r` is *not* a refresh command: it starts a restricted shell. To refresh zsh's command cache use `rehash`.
+
+See [`examples/index-array.sh`](examples/index-array.sh).
+
 ---
 
 ## examples/
 
 | File | What it shows |
 |------|---------------|
-| [`hello.sh`](examples/hello.sh) / [`greet.sh`](examples/greet.sh) | Minimal script with a shebang |
+| [`hello.sh`](examples/hello.sh) | `read -p` input |
+| [`greet.sh`](examples/greet.sh) | `if` with `-n`: argument or prompt |
 | [`script.sh`](examples/script.sh) | Variables + command substitution |
-| [`loop.sh`](examples/loop.sh) | for loop, `bash -n`, `$?` |
+| [`loop.sh`](examples/loop.sh) | for loop, C-style `for ((...))`, `{a..f}`, `bash -n`, `$?` |
+| [`conditional.sh`](examples/conditional.sh) | `[[ ]]` tests, `while` / `until` |
+| [`greeter.sh`](examples/greeter.sh) / [`greet_output.txt`](examples/greet_output.txt) | Functions, `local`, `"$@"`, `return` + `$?` |
+| [`read-input.sh`](examples/read-input.sh) | `while read -r line` |
+| [`case.sh`](examples/case.sh) | `case` switch |
+| [`index-array.sh`](examples/index-array.sh) | Indexed + associative arrays |
+| [`file.txt`](examples/file.txt) | Sample input file |
 | [`lesson-3.txt`](examples/lesson-3.txt) | vim cheatsheet (and the `mv` overwrite lesson) |
 | [`builtin.txt`](examples/builtin.txt) | Output of `compgen -b` |
