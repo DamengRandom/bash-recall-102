@@ -34,6 +34,20 @@ My personal Bash / shell study notes: quick recall of everyday commands, with ru
 28. [Special variables: `$#` and `$@`](#28-special-variables--and-)
 29. [case (switch)](#29-case-switch)
 30. [Arrays](#30-arrays)
+31. [IFS](#31-ifs)
+32. [Command substitution runs in a subshell](#32-command-substitution-runs-in-a-subshell)
+33. [Arithmetic expansion](#33-arithmetic-expansion)
+34. [Process substitution](#34-process-substitution)
+35. [sed](#35-sed)
+36. [awk](#36-awk)
+37. [find](#37-find)
+38. [set](#38-set)
+39. [Debugging: bash -x, -n, -u, shellcheck](#39-debugging-bash--x--n--u-shellcheck)
+40. [time](#40-time)
+41. [Import a library: source / .](#41-import-a-library-source--)
+42. [Brackets vs curly braces](#42-brackets-vs-curly-braces)
+43. [return codes and stdout / stderr](#43-return-codes-and-stdout--stderr)
+44. [Parameter expansion](#44-parameter-expansion)
 
 ---
 
@@ -45,6 +59,9 @@ mv lesson-4.txt lesson-3.txt  # Delete a file: lesson-3.txt file already existed
 # what will happen is lesson-3.txt will be deleted, and lesson-4.txt file will become the new lesson-3.txt file !!!
 # Output will be inside lesson-3.txt file, will shown lesson-4 text
 # PLEASE BE VERY CAREFUL of using `mv` command (File could be deleted) !!!
+
+mv case.sh conditional.sh loop.sh done/ # move multiple files into one folder (the last argument)
+mv * done/ # move everything into the done folder
 ```
 
 See [`examples/lesson-3.txt`](examples/lesson-3.txt): it starts with `lesson-4` for exactly this reason.
@@ -167,8 +184,12 @@ cat /usr/share/dict/words | grep dave | less # Using grep together with less and
 # cadaverine
 # cadaverize
 # cadaverous
-# ...
+# cadaverously
+# cadaverousness
+# daven
 # davenport
+# daver
+# daverdy
 ```
 
 ### (14). man, help, type
@@ -176,8 +197,10 @@ cat /usr/share/dict/words | grep dave | less # Using grep together with less and
 ```bash
 man less  # To get all less commands related information
 man man   # find all arguments available for man command
+man ls | grep file | wc -l    # wc -l counts LINES: how many lines of `man ls` contain "file"
+man ls | grep -o file | wc -l # grep -o puts each match on its own line, so this counts every occurrence
 # Similar like help command
-help echo
+help echo # help is a bash builtin (zsh doesn't have it, use run-help there)
 # Or a better / shorter one:
 type ls
 # Output will be: ls is an alias for ls -G
@@ -198,19 +221,24 @@ Output example: [`examples/builtin.txt`](examples/builtin.txt) (generated from z
 
 ### (16). $PATH
 
+`$PATH` is the list of directories (separated by `:`) the shell searches, in order, when you type a command.
+
 ```bash
 echo $PATH | tr : '\n'
 # tr means translate: replace each ':' with a new line '\n'
-# | : pipe, makes the long output readable
+# | : pipe, sends the output of echo into tr
+
+# Create a script file with executable permission in one line
+echo '#!/usr/bin/env bash' > set.sh && chmod +x set.sh # single quotes stop ! from being expanded
 ```
 
 ### (17). Common $VARs
 
 ```bash
-$PATH     # environment variable file paths
+$PATH     # directories searched for commands
 $USER     # same like command whoami
 $SHELL    # path to the current user's default login shell
-$HOSTNAME # read the hostname of the computer
+$HOSTNAME # read the hostname of the computer (bash; in zsh use $HOST)
 $MACHTYPE # read the machine type
 ```
 
@@ -223,6 +251,9 @@ echo $name
 
 # for unset:
 unset name # so we just unset variable `$name`
+
+# nested $() command substitution
+echo $(echo $(whoami))
 ```
 
 ### (19). Command substitution
@@ -235,6 +266,10 @@ thing=`uname -a` # uname -a -> prints all system info: kernel name, hostname, ke
 # newer syntax
 thing=$(uname -a)
 echo "$thing"
+
+# nested command execution: backquotes must be escaped to nest, $() doesn't need it
+echo `echo \`whoami\``
+echo $(echo $(whoami)) # same thing, easier to read
 ```
 
 See [`examples/script.sh`](examples/script.sh).
@@ -249,8 +284,9 @@ See [`examples/script.sh`](examples/script.sh).
 | `dd` | delete the current line |
 | `yy` | copy the current line |
 | `p` | paste |
-| `o` | open a new line below |
+| `o` | open a new line below (and enter insert mode) |
 | `shift o` (`O`) | open a new line above the current line |
+| `shift v` (`V`) | visual line mode: select whole lines (then `y` copy / `d` delete) |
 
 ```bash
 vim script.sh  # create a new script.sh shell script file
@@ -261,7 +297,7 @@ bash script.sh # run it
 
 ```bash
 chmod +x script.sh  # +x gives the file executable permission
-chmod 755 script.sh # same thing
+chmod 755 script.sh # sets exactly rwxr-xr-x (+x only adds x and keeps the other bits)
 
 #!/usr/bin/env bash or #!/bin/bash # don't forget to put this `Shebang` on top of your bash script
 # Purpose: tell the system to use bash to run this script
@@ -364,6 +400,13 @@ See [`examples/read-input.sh`](examples/read-input.sh).
 
 - `$#`: how many arguments were given (eg: in an `if` check)
 - `$@`: **all the arguments** passed to the script or function (eg: in a `for` loop, always quoted: `"$@"`)
+- `$*`: all the arguments too, but `"$*"` joins them into **one** string (separated by the first character of `IFS`, a space by default)
+
+```bash
+# ./args.sh one "two three"
+for a in "$@"; do echo "[$a]"; done # [one] [two three]  -> 2 items
+for a in "$*"; do echo "[$a]"; done # [one two three]    -> 1 item
+```
 
 ### (29). case (switch)
 
@@ -429,6 +472,295 @@ done
 > **macOS gotcha:** `/bin/bash` on macOS is bash 3.2, so `declare -A` fails with `declare: -A: invalid option`. Fix: `brew install bash`, then use `#!/usr/bin/env bash` (a `#!/bin/bash` shebang always picks the old one). Note `bash -r` is *not* a refresh command: it starts a restricted shell. To refresh zsh's command cache use `rehash`.
 
 See [`examples/index-array.sh`](examples/index-array.sh).
+
+### (31). IFS
+
+`IFS` (Internal Field Separator): its first character is used to join `"${arr[*]}"` / `"$*"` (and it also controls word splitting).
+
+```bash
+first_array=(foo bar baz)
+
+IFS=,
+echo "array is: ${first_array[*]}"
+# array is: foo,bar,baz  # all elements joined with , (no spaces)
+```
+
+Changing `IFS` globally affects the rest of the script. Keep it local, eg inside a subshell: `(IFS=,; echo "${first_array[*]}")`.
+
+### (32). Command substitution runs in a subshell
+
+```bash
+i=5
+
+my-func() {
+	i=6
+	echo hi
+}
+
+thing=$(my-func) # This is command substitution
+
+echo "thing is $thing" # thing is hi
+echo "i is $i" # 5: $(...) runs my-func in a subshell (a copy of the shell), so i=6 is thrown away
+
+my-func      # a normal function call runs in the current shell
+echo "i is $i" # 6
+# One word: a function call can modify global variables, command substitution cannot !!!
+```
+
+### (33). Arithmetic expansion
+
+```bash
+#!/usr/bin/env bash
+
+thing=$(( 1+1 )) # double brackets means arithmetic expression
+echo "$thing result in arithmetic way" # 2
+
+a=2
+b=3
+echo "Result in variable format: $(( $a ** $b ))" # 8: 2 to the power of 3 ($ is optional inside (( )))
+
+c=4
+echo "C++ $(( c++ ))" # still 4: c++ returns the old value first, then c becomes 5
+
+d=5
+echo "Result shift to left: $(( d<<=5 ))" # 160: 5 * 2^5 = 5 * 32 (and d is now 160)
+
+e=6
+echo "Multiply: $(( e *= 7 ))" # 42
+
+f=8
+echo "Result shift to the right side example: $(( f>>=9 ))" # 0
+# We are shifting 8 to the right by 9 positions:
+# 8 ÷ 2^9 = 8 ÷ 512 = 0.015625. Bash only does integers, it drops the decimal -> 0
+
+g=10
+h=11
+(( max = g > h ? g : h ))
+echo "Ternary operator in bash, max=$max" # 11
+
+i=012
+echo "$i"       # 012 (just a string)
+echo "$(( i ))" # 10 !!! a leading 0 means octal inside (( )): 012 = 1*8 + 2
+
+j=13
+k=0
+while ((k < j)); do
+	echo "K is: $k" # 0 .. 12
+	((k++)) # plus 1
+done
+```
+
+### (34). Process substitution
+
+`<(cmd)` turns the output of a command into a file name (eg `/dev/fd/63`) that other commands can read.
+
+```bash
+#!/usr/bin/env bash
+
+words_count=$(grep -c d /usr/share/dict/words) # -c counts matching lines
+echo "Total words from current file $words_count"
+
+i=0
+while read -r word; do
+	echo "$word"
+	((i++))
+done < <(grep d /usr/share/dict/words) # <(...) this is the process substitution
+echo "Found $i words" # same number as words_count
+
+# Why not `grep d ... | while read`? A pipe runs the loop in a subshell, so i would still be 0 here.
+
+echo <(uname) # /dev/fd/63 -> the file name
+cat <(uname)  # Darwin     -> the content
+```
+
+### (35). sed
+
+```bash
+# sed syntax is: sed 's/old_text/new_text/'   (only the FIRST match on each line)
+echo "Thanks to damon, who is a great person" | sed 's/damon/Mr X/'
+# Thanks to Mr X, who is a great person
+
+# Also can be used for print certain line of contents
+sed -n '10,20p' file.txt # print file.txt from line 10 to 20
+
+# Can also be used for masking info, /g = every match on the line:
+echo "My phone is 123-4567" | sed 's/[0-9]/#/g' # My phone is ###-####
+```
+
+### (36). awk
+
+A command line version of Excel / Google Sheets: it splits each line into columns `$1`, `$2`, ...
+
+```bash
+# Basic Syntax is: awk '{ action }' file
+# users.txt:
+# Alice 25 Engineering
+# Bob 30 Marketing
+# Charlie 28 Sales
+
+awk '{print $1}' users.txt
+# Alice
+# Bob
+# Charlie
+
+awk '{print $1 " - " $3}' users.txt # make a custom format for texts
+# Alice - Engineering
+# Bob - Marketing
+# Charlie - Sales
+
+awk '$2 > 27 {print $1, $2}' users.txt # find users who are older than 27
+# Bob 30
+# Charlie 28
+
+awk '{print NR, $1}' users.txt # NR = number of the record (line number)
+# 1 Alice
+# 2 Bob
+# 3 Charlie
+
+# -F sets the separator (whitespace is already the default; eg use -F , for CSV)
+awk -F ' ' '{print $3}' users.txt | sort | uniq -c # uniq -c counts repeated lines (sort first)
+#   1 Engineering
+#   1 Marketing
+#   1 Sales
+```
+
+### (37). find
+
+```bash
+find .                          # find all files and folders in current directory (recursive)
+find . -type f                  # find only files
+find . -type d                  # find only directories
+find . -type f | wc -l          # how many files exist in current directory
+find . -type f -name '*.txt' | wc -l # how many txt files exist in current directory
+find . -type f -name '*.txt' -exec echo Hi I have found file: {} ';' # run a command for each txt file, {} = the file name
+```
+
+### (38). set
+
+```bash
+set -x # print each command before running it (same as bash -x), great for debugging
+set -u # using a variable that hasn't been defined throws an error immediately
+set -e # exit as soon as any command fails
+
+# common "strict mode" at the top of a script:
+set -euo pipefail # pipefail: a pipe fails if any command in it fails, not just the last one
+```
+
+### (39). Debugging: bash -x, -n, -u, shellcheck
+
+```bash
+bash -x script.sh # print out each line as it is executed (really good bash debugger !!!)
+PS4='[debug]: ' bash -x set.sh # PS4 = the prefix printed before each traced line, eg: [debug]
+bash -n script.sh # syntax check only, does NOT run the script !!!
+bash -u script.sh # run the script, but stop with an error when an undefined variable is used
+shellcheck script.sh # static checker: reports bugs and bad practices (install: brew install shellcheck)
+```
+
+### (40). time
+
+```bash
+# time shows how long a command took (real = wall clock, user/sys = CPU time)
+time find . -type f -name '*.txt' -exec echo Hi I have found file: {} ';'
+```
+
+### (41). Import a library: source / .
+
+```bash
+# Using source to do import work: runs the file in the CURRENT shell, so its functions/variables become available
+source ./lib/greetings.sh
+# Or using dot (same thing)
+. ./lib/greetings.sh
+
+# Error handling:
+source ./lib/greetings.sh || exit 1
+
+# Bash 5.3+ only: -p gives the directories to search (colon separated, like PATH)
+libdirs=./lib
+. -p "$libdirs" greetings.sh || exit 1
+
+# Inside the library: run code only when the file is executed directly, NOT when it is sourced
+# (return only works in a function or a sourced file, so it fails when run directly)
+if ! (return 2>/dev/null); then
+	func_call arg1
+fi
+```
+
+### (42). Brackets vs curly braces
+
+`( )` runs the commands in a **subshell** (a copy): variable changes are lost. `{ ...; }` runs them in the **current shell**: changes stay.
+
+```bash
+# lib/greetings.sh
+greetByName() {
+	name=$1 # no `local`, so this writes the global name
+	echo "Hi $name"
+}
+
+byeByName() {
+	name=$1
+	echo "Bye $name"
+}
+```
+
+```bash
+#!/usr/bin/env bash
+
+. ./lib/greetings.sh || exit 1
+
+name='bracket wont change variable definition'
+echo "Before name = $name"
+(greetByName damon) # will NOT overwrite the variable
+echo "After name = $name" # bracket wont change variable definition
+
+name='curly will change variable definition'
+echo "Before name = $name"
+{ greetByName damon; } # will overwrite the variable (needs the spaces and the ;)
+echo "After name = $name" # damon
+```
+
+### (43). return codes and stdout / stderr
+
+`return` (and `exit`) only gives a status from 0 to 255: it wraps around (`256 % 256 = 0`). 0 = success, anything else = failure. Use `echo` to "return" real data.
+
+```bash
+return-limit() {
+	echo "Returns only cover from 0 to 255"
+	return 256 # becomes 0
+}
+
+var=$(return-limit)
+code=$?
+echo "the Result is $var and exit status is $code" # ... exit status is 0
+
+# stdout (1) vs stderr (2):
+return-limit() {
+	echo "This goes to stdout" >&1 # send to channel 1 (the default anyway)
+	echo "This goes to stderr" >&2 # send to channel 2
+
+	return 0
+}
+
+var=$(return-limit 2>/dev/null) # $() only captures stdout; 2>/dev/null throws stderr away (not shown on screen)
+code=$?
+
+echo "output=$var, code=$code"
+# output=This goes to stdout, code=0
+# (without 2>/dev/null, "This goes to stderr" would be printed straight to the screen instead)
+```
+
+### (44). Parameter expansion
+
+Needs bash 4+ (macOS `/bin/bash` 3.2 says `bad substitution`). No `$` before the name inside `${ }`.
+
+```bash
+nm="Ha he"
+echo "${nm^^}"     # HA HE -> UPPERCASE
+echo "${nm^^e}"    # Ha hE -> only capitalise letter e
+echo "${nm,,}"     # ha he -> lowercase
+echo "${nm,,[Hh]}" # ha he -> lowercase only H/h ([ha] would match only lowercase h and a, so nothing changes)
+echo "${nm:3}"     # he    -> sub-string from index 3
+echo "${nm:0:2}"   # Ha    -> sub-string, start at 0, take 2 characters
+```
 
 ---
 
