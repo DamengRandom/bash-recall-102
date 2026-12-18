@@ -507,6 +507,8 @@ echo "i is $i" # 6
 # One word: a function call can modify global variables, command substitution cannot !!!
 ```
 
+See also [`examples/char-by-char.sh`](examples/char-by-char.sh): `${#str}` (length) and `${str:i:1}` to loop over a string one character at a time.
+
 ### (33). Arithmetic expansion
 
 ```bash
@@ -550,6 +552,8 @@ while ((k < j)); do
 done
 ```
 
+See [`examples/arithmetic-expression.sh`](examples/arithmetic-expression.sh).
+
 ### (34). Process substitution
 
 `<(cmd)` turns the output of a command into a file name (eg `/dev/fd/63`) that other commands can read.
@@ -572,6 +576,8 @@ echo "Found $i words" # same number as words_count
 echo <(uname) # /dev/fd/63 -> the file name
 cat <(uname)  # Darwin     -> the content
 ```
+
+See [`examples/process-substitution.sh`](examples/process-substitution.sh).
 
 ### (35). sed
 
@@ -624,6 +630,8 @@ awk -F ' ' '{print $3}' users.txt | sort | uniq -c # uniq -c counts repeated lin
 #   1 Sales
 ```
 
+See [`examples/sed-awk.sh`](examples/sed-awk.sh) (with [`users.txt`](examples/users.txt) and [`users.csv`](examples/users.csv) for `-F ','`).
+
 ### (37). find
 
 ```bash
@@ -645,6 +653,8 @@ set -e # exit as soon as any command fails
 # common "strict mode" at the top of a script:
 set -euo pipefail # pipefail: a pipe fails if any command in it fails, not just the last one
 ```
+
+See [`examples/set.sh`](examples/set.sh) (`set -x` output).
 
 ### (39). Debugging: bash -x, -n, -u, shellcheck
 
@@ -685,6 +695,8 @@ if ! (return 2>/dev/null); then
 fi
 ```
 
+See [`examples/lib-import.sh`](examples/lib-import.sh) and [`examples/lib/greetings.sh`](examples/lib/greetings.sh).
+
 ### (42). Brackets vs curly braces
 
 `( )` runs the commands in a **subshell** (a copy): variable changes are lost. `{ ...; }` runs them in the **current shell**: changes stay.
@@ -717,6 +729,8 @@ echo "Before name = $name"
 { greetByName damon; } # will overwrite the variable (needs the spaces and the ;)
 echo "After name = $name" # damon
 ```
+
+See [`examples/curly-vs-bracket.sh`](examples/curly-vs-bracket.sh).
 
 ### (43). return codes and stdout / stderr
 
@@ -760,7 +774,13 @@ echo "${nm,,}"     # ha he -> lowercase
 echo "${nm,,[Hh]}" # ha he -> lowercase only H/h ([ha] would match only lowercase h and a, so nothing changes)
 echo "${nm:3}"     # he    -> sub-string from index 3
 echo "${nm:0:2}"   # Ha    -> sub-string, start at 0, take 2 characters
+
+# defaults and required arguments (these work in bash 3.2 too)
+name=${1:-Damon}                                # use Damon if $1 is empty or not given
+name2=${2?'You must enter the second parameter!'} # no $2 -> print the message and exit with status 1
 ```
+
+See [`examples/params-express.sh`](examples/params-express.sh).
 
 ---
 
@@ -780,3 +800,11 @@ echo "${nm:0:2}"   # Ha    -> sub-string, start at 0, take 2 characters
 | [`file.txt`](examples/file.txt) | Sample input file |
 | [`lesson-3.txt`](examples/lesson-3.txt) | vim cheatsheet (and the `mv` overwrite lesson) |
 | [`builtin.txt`](examples/builtin.txt) | Output of `compgen -b` |
+| [`arithmetic-expression.sh`](examples/arithmetic-expression.sh) | `$(( ))`, `**`, `++`, shifts, ternary, octal `012` |
+| [`process-substitution.sh`](examples/process-substitution.sh) | `while read ... done < <(cmd)` |
+| [`char-by-char.sh`](examples/char-by-char.sh) | `${#str}` and `${str:i:1}` |
+| [`params-express.sh`](examples/params-express.sh) | `${1:-default}`, `${2?error}` |
+| [`sed-awk.sh`](examples/sed-awk.sh) / [`users.txt`](examples/users.txt) / [`users.csv`](examples/users.csv) | `sed` substitute, `awk` columns, `-F` |
+| [`set.sh`](examples/set.sh) | `set -x` tracing |
+| [`lib-import.sh`](examples/lib-import.sh) / [`lib/greetings.sh`](examples/lib/greetings.sh) | `source` / `.`, `. -p` (bash 5.3+) |
+| [`curly-vs-bracket.sh`](examples/curly-vs-bracket.sh) | `( )` subshell vs `{ ;}` current shell |
