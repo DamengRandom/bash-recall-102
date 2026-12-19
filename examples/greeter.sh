@@ -8,8 +8,8 @@ greet() {
 
 for name in "$@"; do
 	# greet "$name" >> greet_output.txt
-	greet $name
-	./hello.sh $name
+	greet "$name"
+	./greet.sh "$name" # greet.sh reads $1 (hello.sh ignores arguments and always prompts)
 done
 
 var=`greet damon`

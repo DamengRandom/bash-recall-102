@@ -1,0 +1,13 @@
+-
+ascii-colors.sh
+brace-expansion.sh
+done
+files
+images
+lib
+mapfile.sh
+my-file.jpg
+my-file.mov
+my-file.txt
+printf.sh
+regex.sh

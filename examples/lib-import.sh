@@ -9,7 +9,7 @@ libdirs=./lib # folders to search, colon separated like PATH (bash 5.3+ only)
 
 # or using dot, eg: . ./lib/greetings.sh
 
-greet dmaon
+greet damon
 greet hehe
 bye buddy
 
