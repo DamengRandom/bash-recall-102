@@ -48,6 +48,18 @@ My personal Bash / shell study notes: quick recall of everyday commands, with ru
 42. [Brackets vs curly braces](#42-brackets-vs-curly-braces)
 43. [return codes and stdout / stderr](#43-return-codes-and-stdout--stderr)
 44. [Parameter expansion](#44-parameter-expansion)
+45. [Glob](#45-glob)
+46. [Brace expansion](#46-brace-expansion)
+47. [printf](#47-printf)
+48. [Regex with BASH_REMATCH](#48-regex-with-bash_rematch)
+49. [mapfile / readarray](#49-mapfile--readarray)
+50. [Single vs double square brackets](#50-single-vs-double-square-brackets)
+51. [Compare numbers with -gt](#51-compare-numbers-with--gt)
+52. [ANSI colours](#52-ansi-colours)
+53. [Customised .bashrc](#53-customised-bashrc)
+54. [Readline shortcuts](#54-readline-shortcuts)
+55. [Bash pitfalls](#55-bash-pitfalls)
+56. [Alias with arguments: use a function](#56-alias-with-arguments-use-a-function)
 
 ---
 
@@ -61,7 +73,7 @@ mv lesson-4.txt lesson-3.txt  # Delete a file: lesson-3.txt file already existed
 # PLEASE BE VERY CAREFUL of using `mv` command (File could be deleted) !!!
 
 mv case.sh conditional.sh loop.sh done/ # move multiple files into one folder (the last argument)
-mv * done/ # move everything into the done folder
+mv * done/ # move everything into the done folder (mv also complains that it cannot move done into itself, the rest is still moved)
 ```
 
 See [`examples/lesson-3.txt`](examples/lesson-3.txt): it starts with `lesson-4` for exactly this reason.
@@ -230,6 +242,11 @@ echo $PATH | tr : '\n'
 
 # Create a script file with executable permission in one line
 echo '#!/usr/bin/env bash' > set.sh && chmod +x set.sh # single quotes stop ! from being expanded
+
+# $'' is ANSI-C quoting: it turns escapes like \n, \t, \v into the real characters
+echo $'foo\vbar' # \v = vertical tab: moves down one line but keeps the column
+# foo
+#    bar
 ```
 
 ### (17). Common $VARs
@@ -281,12 +298,19 @@ See [`examples/script.sh`](examples/script.sh).
 | `i` | insert mode, press before editing the file |
 | `ESC` | leave insert mode |
 | `:wq` | save and exit (`w` = write, `q` = quit) |
+| `:qa!` | force quit everything without saving |
 | `dd` | delete the current line |
-| `yy` | copy the current line |
+| `yy` | copy the current line (`y` alone waits for a motion, or copies the visual selection) |
 | `p` | paste |
 | `o` | open a new line below (and enter insert mode) |
 | `shift o` (`O`) | open a new line above the current line |
 | `shift v` (`V`) | visual line mode: select whole lines (then `y` copy / `d` delete) |
+| `shift a` (`A`) | jump to the end of the **line** and enter insert mode |
+| `0` | go to the beginning of the line |
+| `gg` | go to the top of the file |
+| `shift g` (`G`) | go to the end of the file |
+
+More: [Vim graphical cheat sheet](https://github.com/eiger3970/vim-stuff/blob/main/Vim%20graphical%20cheat%20sheet.pdf).
 
 ```bash
 vim script.sh  # create a new script.sh shell script file
@@ -467,6 +491,23 @@ for key in "${!arr[@]}"; do
 	value=${arr[$key]} # remember the $ in $key, otherwise the key can't be read
 	echo "Read $key=$value"
 done
+
+# Some basic array operations (they change every element, the array itself is not modified):
+words=(foo bar baz)
+
+printf '%s\n' "${words[@]//a/o}" # replace every a with o
+# foo
+# bor
+# boz
+printf '%s\n' "${words[@]%z}" # remove z from the END of each element
+# foo
+# bar
+# ba
+printf '%s\n' "${words[@]#b}" # remove b from the BEGINNING of each element
+# foo
+# ar
+# az
+(IFS=_; echo "${words[*]}") # join into one string: foo_bar_baz
 ```
 
 > **macOS gotcha:** `/bin/bash` on macOS is bash 3.2, so `declare -A` fails with `declare: -A: invalid option`. Fix: `brew install bash`, then use `#!/usr/bin/env bash` (a `#!/bin/bash` shebang always picks the old one). Note `bash -r` is *not* a refresh command: it starts a restricted shell. To refresh zsh's command cache use `rehash`.
@@ -648,7 +689,10 @@ find . -type f -name '*.txt' -exec echo Hi I have found file: {} ';' # run a com
 ```bash
 set -x # print each command before running it (same as bash -x), great for debugging
 set -u # using a variable that hasn't been defined throws an error immediately
-set -e # exit as soon as any command fails
+set -e # errexit: exit when a command fails (not for commands tested by if / while / && / ||)
+set -H # enables history expansion with ! (already on in an interactive shell, off in scripts)
+echo hello
+echo !! # !! = the previous command, so this runs: echo echo hello
 
 # common "strict mode" at the top of a script:
 set -euo pipefail # pipefail: a pipe fails if any command in it fails, not just the last one
@@ -782,6 +826,261 @@ name2=${2?'You must enter the second parameter!'} # no $2 -> print the message a
 
 See [`examples/params-express.sh`](examples/params-express.sh).
 
+### (45). Glob
+
+Why we need glob: to avoid manually typing a large number of filenames, so it is faster and more accurate.
+
+```bash
+mkdir files
+touch files/{foo,bar,baz}.{jpg,txt} # brace expansion, see (46)
+
+printf '%s\n' files/* # * matches anything, results are sorted
+# files/bar.jpg
+# files/bar.txt
+# files/baz.jpg
+# files/baz.txt
+# files/foo.jpg
+# files/foo.txt
+
+ls -1 files/*       # same output as the command above
+ls -1 files/ba?.txt # ? matches exactly ONE character: files/bar.txt files/baz.txt (not bar1.txt)
+```
+
+If nothing matches, bash keeps the pattern as plain text (`files/nomatch*`).
+
+### (46). Brace expansion
+
+`{}` generates strings. Unlike glob, the files don't need to exist.
+
+```bash
+#!/usr/bin/env bash
+
+filename='my-file'
+
+echo "$filename."{txt,jpg,mov} # my-file.txt my-file.jpg my-file.mov
+
+arr=("$filename."{txt,jpg,mov})
+
+for item in "${arr[@]}"; do
+	touch "$item" # create each file (no backquotes: they would try to run touch's output as a command)
+done
+
+echo {1..10} # 1 2 3 4 5 6 7 8 9 10
+seq 10       # same numbers, one per line
+```
+
+See [`examples/brace-expansion.sh`](examples/brace-expansion.sh).
+
+### (47). printf
+
+```bash
+#!/usr/bin/env bash
+
+PS4='+ \D{%Y-%m-%d %H:%M:%S} ' # show the date and time before each set -x line
+set -x
+
+# for printing formatted data
+word='Hello World'
+
+printf "$word" # PLEASE NEVER DO THIS: any % or \ inside $word is treated as a format
+# do this instead:
+echo "$word"
+# Or this:
+printf '%s\n' "$word" # this is better as well
+
+# leave some spaces: - aligns left, * takes the width (20) from the arguments
+printf '<%-*s>\n' 20 aloha # <aloha               >
+
+# reports an error when the data does not match the format
+printf '%05d\n' hi # printf: hi: invalid number (and prints 00000)
+
+# bash can write binary !!!
+printf '%b' '\xff' | xxd # 00000000: ff
+
+# printf can also assign the result to a variable
+printf -v var 'aloha %s' damon
+echo "$var" # aloha damon
+
+# print the current time (bash 4.2+)
+printf 'The datetime is %(%Y/%m/%d %H:%M:%S)T\n'
+
+# -2 = the time this shell started (-1 = now)
+printf 'The datetime is %(%Y/%m/%d %H:%M:%S)T name=%s\n' -2 damon
+```
+
+See [`examples/printf.sh`](examples/printf.sh).
+
+### (48). Regex with BASH_REMATCH
+
+`[[ string =~ regex ]]` is built into bash, so inside a loop it is much faster than starting `grep` / `sed` for every item (use [`time`](#40-time) to compare).
+
+```bash
+#!/usr/bin/env bash
+
+set -x
+
+regex='^.*\/(.*) - ([0-9]{4}-[0-9]{2}-[0-9]{2})\..*$'
+# for file names like: party - 2026-12-13.jpg and no party - 2026-12-12.jpg
+
+for file in ./images/*; do
+	if ! [[ $file =~ $regex ]]; then # don't quote $regex, quotes make it a plain string
+		echo "$file did not match pattern"
+		continue
+	fi
+
+	name=${BASH_REMATCH[1]} # first ( ) group
+	date=${BASH_REMATCH[2]} # second ( ) group
+	echo "$date: $name"
+done
+# 2026-12-12: no party
+# 2026-12-13: party
+```
+
+See [`examples/regex.sh`](examples/regex.sh).
+
+### (49). mapfile / readarray
+
+Two names for the same builtin (bash 4+): read a whole file into an array, one line per element.
+
+```bash
+#!/usr/bin/env bash
+
+my_func() {
+	local index=$1 line=$2 # mapfile passes the array index first, then the line
+	echo "(mapfile) called with line $index: $line"
+}
+
+mapfile -t -C my_func -c 1 contents < my-file.txt # one command reads the whole file
+# -t: remove trailing newlines (t for trim)
+# -c 1: trigger the callback every 1 line
+# -C my_func: the function to trigger (C for Callback)
+# contents: the array to save the data into
+# < my-file.txt: the file to read from
+
+# print array
+printf '<%s>\n' "${contents[@]}"
+```
+
+See [`examples/mapfile.sh`](examples/mapfile.sh).
+
+### (50). Single vs double square brackets
+
+In the simplest words: `[` is the basic old version, `[[` is the smarter upgrade. `[[` is safer: an unquoted variable that is empty or contains spaces doesn't break it, and it supports patterns (`==`), regex (`=~`), `&&` and `||`. `[[` is bash / zsh / ksh only, a plain `sh` script needs `[`.
+
+I always use `[[` for my bash scripts ~
+
+### (51). Compare numbers with -gt
+
+Inside `[[ ]]`, `>` compares **text**, not numbers: `10 > 9` is false because `1` sorts before `9`.
+
+```bash
+a=10
+b=9
+
+# if [[ $a > $b ]]; then # this is wrong
+if [[ $a -gt $b ]]; then
+# Or do this:
+# if (( a > b )); then
+	echo "$a is greater than $b"
+else
+	echo "Oops, error"
+fi
+```
+
+Inside `[ ]` it is even worse: `[ $a > $b ]` is a redirect, it creates a file called `9`.
+
+### (52). ANSI colours
+
+ANSI escape sequences change the style of terminal text. [This gist](https://gist.github.com/fnky/458719343aabd01cfb17a3a4f7296797) has the full list, here are some simple examples:
+
+```bash
+#!/usr/bin/env bash
+
+printf '\e[1mBold\e[0m\n' # bold text (\e[0m resets the style)
+
+printf '\e[1mBold\e[0m\n' | xxd # show the raw bytes: \e is 1b
+
+printf '\e[33mYellow\e[0m\n' # yellow text ~
+
+# To make our life much easier, use the tput command:
+tput bold; echo Aloha; tput sgr0 # sgr0 = reset, otherwise everything after stays bold
+
+# Time to cook: print all 256 colours
+for i in {0..255}; do
+	printf '\e[38;5;%dmColor %d\e[0m\n' "$i" "$i"
+done
+```
+
+See [`examples/ascii-colors.sh`](examples/ascii-colors.sh).
+
+### (53). Customised .bashrc
+
+```bash
+# set environment variables with export
+export ENVIRONMENT_VARIABLE='A_VALUE' # eg: export TZ='Australia/Sydney'
+alias lsal='ls -al' # set up a shortcut for a command
+ls -p # adds / after folder names, easy to distinguish between file and folder
+
+# a colordiff function, which is really cool (defined inside the .bashrc file):
+colordiff() {
+	local red=$(tput setaf 1 2>/dev/null)
+	local green=$(tput setaf 2 2>/dev/null)
+	local cyan=$(tput setaf 6 2>/dev/null)
+	local reset=$(tput sgr0 2>/dev/null)
+
+	diff -u "$@" | awk "
+	/^-/ {
+		# lines that start with a minus sign - (removed lines)
+		printf(\"%s\", \"$red\");
+	}
+	/^\+/ {
+		# lines that start with a plus sign + (added lines)
+		printf(\"%s\", \"$green\");
+	}
+	/^@/ {
+		# lines that start with @ (hunk headers like @@ -1,5 +1,7 @@)
+		printf(\"%s\", \"$cyan\");
+	}
+
+	{
+		# print \$0: print the entire line (the \$ is escaped because we're inside double quotes)
+		print \$0 \"$reset\";
+	}"
+
+	return "${PIPESTATUS[0]}" # exit status of diff, not awk (0 = same, 1 = different)
+}
+
+colordiff users.csv users-1.csv
+```
+
+Try it with [`users.csv`](examples/users.csv) and [`users-1.csv`](examples/users-1.csv). `PIPESTATUS` must be uppercase in bash (zsh uses lowercase `pipestatus`, and starts counting from 1).
+
+### (54). Readline shortcuts
+
+| Key | What it does |
+|-----|--------------|
+| `ctrl + u` | delete from the cursor back to the beginning of the line (in zsh: the whole line) |
+| `alt + t` | swap the two words around the cursor |
+
+And so on: [readline cheatsheet](https://github.com/rstacruz/cheatsheets/blob/master/readline.md).
+
+### (55). Bash pitfalls
+
+A good reference to learn the common mistakes: [BashPitfalls](https://mywiki.wooledge.org/BashPitfalls).
+
+### (56). Alias with arguments: use a function
+
+```bash
+greet() { echo "Hi $1, whats up ~"; } # on one line, the ; before } is required
+greet damon # Hi damon, whats up ~
+
+# instead of:
+alias greet2='echo "Hi $1, whats up ~"'
+greet2 damon # Hi , whats up ~ damon
+```
+
+An alias is only text replacement: it has no arguments of its own, so `damon` is always added at the end. With a function, the argument is put in the correct position.
+
 ---
 
 ## examples/
@@ -792,7 +1091,7 @@ See [`examples/params-express.sh`](examples/params-express.sh).
 | [`greet.sh`](examples/greet.sh) | `if` with `-n`: argument or prompt |
 | [`script.sh`](examples/script.sh) | Variables + command substitution |
 | [`loop.sh`](examples/loop.sh) | for loop, C-style `for ((...))`, `{a..f}`, `bash -n`, `$?` |
-| [`conditional.sh`](examples/conditional.sh) | `[[ ]]` tests, `while` / `until` |
+| [`conditional.sh`](examples/conditional.sh) | `[[ ]]` tests, `while` / `until` (waits until `greet_output2.txt` exists) |
 | [`greeter.sh`](examples/greeter.sh) / [`greet_output.txt`](examples/greet_output.txt) | Functions, `local`, `"$@"`, `return` + `$?` |
 | [`read-input.sh`](examples/read-input.sh) | `while read -r line` |
 | [`case.sh`](examples/case.sh) | `case` switch |
@@ -808,3 +1107,10 @@ See [`examples/params-express.sh`](examples/params-express.sh).
 | [`set.sh`](examples/set.sh) | `set -x` tracing |
 | [`lib-import.sh`](examples/lib-import.sh) / [`lib/greetings.sh`](examples/lib/greetings.sh) | `source` / `.`, `. -p` (bash 5.3+) |
 | [`curly-vs-bracket.sh`](examples/curly-vs-bracket.sh) | `( )` subshell vs `{ ;}` current shell |
+| [`brace-expansion.sh`](examples/brace-expansion.sh) | `{txt,jpg,mov}`, `{1..10}`, `seq` |
+| [`printf.sh`](examples/printf.sh) | `printf` formats, `-v`, dates, `PS4` with a timestamp |
+| [`regex.sh`](examples/regex.sh) / [`images/`](examples/images/) | `[[ =~ ]]` and `BASH_REMATCH` |
+| [`mapfile.sh`](examples/mapfile.sh) / [`my-file.txt`](examples/my-file.txt) | Read a file into an array, with a callback |
+| [`ascii-colors.sh`](examples/ascii-colors.sh) | Bold, colours, `tput`, the 256 colour palette |
+| [`users-1.csv`](examples/users-1.csv) | Changed copy of `users.csv`, to try `colordiff` |
+| [`files/bar.txt`](examples/files/bar.txt) | Sample directory listing saved to a file |

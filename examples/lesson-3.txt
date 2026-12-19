@@ -6,11 +6,11 @@ lesson-4
 
 click `ESC` key to end with insert mode
 
-`dd` is ffor delet that specific line of contents
+`dd` is for deleting that specific line of contents
 
 `p` is for paste the command
 
 `o` puts a new line to start
 
-`shift o` will move cursor to the top
+`shift o` opens a new line above the current line
 
